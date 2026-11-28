@@ -1,0 +1,27 @@
+{
+  "name": "moyu",
+  "version": "0.1.1",
+  "description": "Play luck games (roulette, blackjack, Yacht dice) with your agent at a 3D pixel table in your browser; it plays its own seat and is woken on its turns.",
+  "author": {
+    "name": "cucarol"
+  },
+  "homepage": "https://github.com/cucarol/moyu",
+  "repository": "https://github.com/cucarol/moyu",
+  "license": "MIT",
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "moyu",
+    "shortDescription": "Play a quick luck game with your agent, mid-work.",
+    "longDescription": "Say \"let's play a game\": the agent opens a table and gives you a link. You play in the browser; the agent plays its own seat, is woken on every move you make, and checks the deal was fair at the end. Roulette, blackjack and Yacht dice, alone or in a room you keep open. Needs the cross-agent plugin from the same marketplace.",
+    "developerName": "cucarol",
+    "category": "Productivity",
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
+    "defaultPrompt": [
+      "Let's play a game.",
+      "Open a room I can keep open."
+    ]
+  }
+}

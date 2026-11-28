@@ -1,7 +1,7 @@
 // A room: the one link the human keeps open, like a lofi stream in a pinned tab. It has
 // a scene and the games played in it one after another, each its own sealed table with
-// the room's seats. The agent listens on one socket for the whole room: it stays open
-// across games, and chat said with no game on wakes the agent too.
+// the room's seats. The agent's session gets the frames of the whole room, across games,
+// and chat said with no game on wakes the agent too.
 import { randomBytes } from 'node:crypto';
 import { words } from './games/roulette.mjs';
 import { Waiter } from './next.mjs';
@@ -64,11 +64,12 @@ export class Room {
     this.chat = []; // lines said with no game on; each game keeps its own
     this.tables = []; // the games played here, oldest first
     this.told = { chat: 0, table: null }; // the agent: room chat told, and the last table it was told of
+    this.session = null; // the agent's session, which frames go to
     this.history = []; // one summary per finished game, kept after its table is pruned
     this.init();
   }
 
-  // What is not saved: the sockets, the current table and the server's hooks.
+  // What is not saved: the human's sockets, the courier, the current table and the server's hooks.
   init() {
     this.subs = new Set();
     this.waiter = new Waiter(null, () => this.wake()); // the agent's moyu next
@@ -80,8 +81,8 @@ export class Room {
 
   // Holds the seat tokens: never send it to a client.
   toJSON() {
-    const { id, scene, lang, createdAt, updatedAt, seats, chat, tables, told, history } = this;
-    return { v: 1, id, scene, lang, createdAt, updatedAt, seats, chat, tables, told, history };
+    const { id, scene, session, lang, createdAt, updatedAt, seats, chat, tables, told, history } = this;
+    return { v: 1, id, scene, session, lang, createdAt, updatedAt, seats, chat, tables, told, history };
   }
 
   static fromJSON(data) {
@@ -91,6 +92,7 @@ export class Room {
     r.scene = sceneId(r.scene);
     r.history ??= [];
     r.lang ??= null;
+    r.session ??= null;
     r.human.name = HUMAN; // saved when the human's seat could have a name
     r.init();
     return r;
@@ -153,8 +155,8 @@ export class Room {
     return `${lines.join(' ')} (Only you see this. Bring it up now and then if it fits, not every game.)`;
   }
 
-  // Hook a table into the room: its pushes go out through the room's sockets, and the
-  // agent's room socket is not closed when the game ends.
+  // Hook a table into the room: its pushes go out through the room's human sockets and its
+  // agent's session, and the agent's seat is not closed when the game ends.
   attach(table) {
     this.table = table;
     table.subs.add({ seat: this.human, send: () => (this.pushHuman(), true), close() {} });
@@ -254,12 +256,12 @@ export class Room {
 
   // ---- what each side is told ---------------------------------------------
 
-  // While the agent asks with moyu next, its frames go there and nowhere else.
+  // While the agent asks with moyu next, its frames go there and nowhere else. Otherwise
+  // to the agent's session: false when there is none, or a promise of whether it got there.
   sendAgent(text) {
     if (this.waiter.active) return this.waiter.send(text);
-    let sent = false;
-    for (const sub of this.subs) if (sub.seat.kind === 'agent' && sub.send(text)) sent = true;
-    return sent;
+    const sub = [...this.subs].find((s) => s.seat.kind === 'agent');
+    return sub ? sub.send(text) : false;
   }
 
   pushHuman() {
@@ -267,16 +269,28 @@ export class Room {
     for (const sub of this.subs) if (sub.seat.kind === 'human') sub.send(state);
   }
 
-  // Send the agent whatever it is owed. A frame that didn't go out stays owed, so a
-  // listener armed later gets it on connect.
+  // Send the agent whatever it is owed. A frame that didn't go out stays owed: the next
+  // frame or moyu next carries it.
   wake() {
     const t = this.table;
     const before = { room: { ...this.told }, table: t && { ...t.told.agent } };
     const text = this.agentUpdate();
     if (!text) return;
-    if (!this.sendAgent(text)) {
+    const restore = () => {
       this.told = before.room;
       if (t) t.told.agent = before.table;
+    };
+    const sent = this.sendAgent(text);
+    if (sent === false) restore();
+    else if (sent?.then) {
+      // Put the cursors back only if nothing was told since.
+      const after = JSON.stringify([this.told, t?.told.agent]);
+      sent.then((ok) => {
+        if (ok || JSON.stringify([this.told, t?.told.agent]) !== after) return;
+        restore();
+        t?.onChange?.(t);
+        this.onChange?.(this);
+      });
     }
     t?.changed();
     this.changed();

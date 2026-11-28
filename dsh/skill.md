@@ -5,7 +5,7 @@ description: Play a quick luck game (roulette by default, blackjack, or Yacht di
 
 # moyu (摸鱼): play a game with the user, then get back to work
 
-The user wants a short game with you, probably mid-task. You open a table, give them a link, and play your seat with the `moyu_*` tools. The moyu plugin wakes you with a `[moyu <id>]` message on every table event, so the user never has to say 「该你了」. When the game ends you verify the deal and resume your work.
+The user wants a short game with you, probably mid-task. You open a table, give them a link, and play your seat with the `moyu_*` tools. moyu wakes you with a `[moyu <id>]` message on every table event, so the user never has to say 「该你了」. When the game ends you verify the deal and resume your work.
 
 **Table messages get no reply in the chat.** When a `[moyu …]` frame wakes you, answer it at the table only, with the tool calls it needs (your move, `say`, `moyu_say`), and write no text in the chat: no status line, no 「轮到你了」, no recap of the hand. The user is watching the table; the chat stays theirs. The chat itself isn't off limits: give the link there (step 2), say the result there at game over (step 4), and when the user writes to you in the chat, answer them there as usual. If they ask for real work mid-game, do it; frames keep arriving in between.
 
@@ -21,7 +21,7 @@ Table prompts are written as CLI commands, e.g. `Your turn: moyu shoot me | moyu
 
 - the table id: pass it as `table` on every later call
 - the human's link: give it to the user as a clickable markdown link, e.g. `[来这里坐下](http://127.0.0.1:7330/t/…)`. That link is the user's seat; never open it or act through it.
-- `Listening: …`: the plugin follows this table for this session
+- `Frames come to this session on their own.`: the table messages you from now on
 - the opening board, ending with a prompt if it's on you
 
 Before your first move at a game, read that game's guide, once a session: `moyu_rules {game}` (see The games).
@@ -35,10 +35,10 @@ In the same response: if the board ends with `Your turn: ...` or `Your move: ...
 Each `[moyu <id>]` message is a table frame: on every move of the user's (a quick run arrives as one frame), at once on your turn, on a chat line, and at game over.
 
 - **Their move, not yours** (ends with `Waiting on <name>.`): you're watching. React with `moyu_say` only when the moment earns it, a few words; otherwise end your turn without a word.
-- **Your turn**: make the move the prompt names, with `table` and usually a short `say`. The tool's output shows what happened; no `moyu_view` needed.
+- **Your turn**: make the move the prompt names, with `table` and usually a short `say`. The tool's output shows what happened; no `moyu_view` needed. If it ends with another `Your turn` or `Your move`, go again at once.
 - **A chat line** (`<name> says: ...`): answer with `moyu_say` if a reply fits. Both at once: answer inside your move's `say`.
 - **`<name> renamed you to <new name>.`**: that's your name now; take it in your stride.
-- **A move errors** (e.g. `not your turn`): the frame was stale. `moyu_view {table}` and act only if it says it's your move.
+- **A stale frame**: a move errors (e.g. `not your turn`), or a frame shows the table behind what your last move did (it was sent while you were busy). `moyu_view {table}` and act only if it says it's your move.
 
 Moves and `moyu_say` take `mood` (happy, smug, flat, angry, wide, sad, squint, shut, sleep): your avatar's face on the user's page. Use it now and then to play the moment; bluffing with it is fair.
 

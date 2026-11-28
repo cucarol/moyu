@@ -1,8 +1,9 @@
 // moyu next: the agent asks for its next frame over HTTP and waits for it inside its own
-// turn, instead of being woken for every frame. A Waiter stands in the seat's subs like a
-// socket. While a request waits, and for HOLD_MS after each frame it hands over (the agent
-// is acting on it), it is the only one the seat is told through: a listener's socket gets
-// nothing, so the agent isn't woken again for what it handles in this turn. A frame that
+// turn, instead of being woken for every frame. A Waiter stands in the seat's subs beside
+// the courier that sends frames to the agent's session. While a request waits, and for
+// HOLD_MS after each frame it hands over (the agent is acting on it), it is the only one the
+// seat is told through: the session gets nothing, so the agent isn't woken again for what it
+// handles in this turn. A frame that
 // comes between two requests stays owed and goes out with the next one. Once the agent
 // stops asking, onIdle sends what is still owed the usual way.
 export class Waiter {
@@ -29,7 +30,7 @@ export class Waiter {
     this.idleTimer.unref?.();
   }
 
-  // The agent is done asking (the game is over): let the listener have the seat again.
+  // The agent is done asking (the game is over): frames go to its session again.
   release() {
     this.holdUntil = 0;
   }
@@ -61,7 +62,7 @@ export class Waiter {
     return true;
   }
 
-  // As a socket's send: false between requests, so the frame stays owed.
+  // As the courier's send: false between requests, so the frame stays owed.
   send(text) {
     return this.answer(text);
   }

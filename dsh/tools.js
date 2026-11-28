@@ -17,13 +17,13 @@ const RULES = str('Roulette only: bo3 (default, best of three rounds) or short (
 const SPECS = [
   {
     name: 'moyu_new',
-    description: 'Open a moyu table and play a quick game with the user: roulette (轮盘, the default), blackjack (21 点) or yacht (快艇骰子). Returns the table id, the link to give the user, and the opening board. The plugin then wakes you with a [moyu <table id>] message on every table event, so end your turn to wait.',
+    description: 'Open a moyu table and play a quick game with the user: roulette (轮盘, the default), blackjack (21 点) or yacht (快艇骰子). Returns the table id, the link to give the user, and the opening board. moyu then wakes you with a [moyu <table id>] message on every table event, so end your turn to wait.',
     params: { game: str('roulette, blackjack or yacht', { enum: ['roulette', 'blackjack', 'yacht'] }), rules: RULES, name: NAME },
     command: (a) => ['new', [], { game: a.game, rules: a.rules, name: a.name }],
   },
   {
     name: 'moyu_room',
-    description: 'Open a moyu room: one link the user can keep open, start games from and chat in. Reopens the room you last opened unless new is true. The plugin wakes you with [moyu room <id>] messages.',
+    description: 'Open a moyu room: one link the user can keep open, start games from and chat in. Reopens the room you last opened unless new is true. moyu wakes you with [moyu room <id>] messages.',
     params: { scene: str('raft (21 and yacht) or machine (roulette)', { enum: ['raft', 'machine'] }), name: NAME, new: { type: 'boolean', description: 'Open a fresh room instead of the last one.' } },
     command: (a) => ['room', [], { scene: a.scene, name: a.name, new: a.new === true || undefined }],
   },

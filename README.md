@@ -36,32 +36,59 @@ Besides single games there are **rooms**: one link you keep open in a tab, where
 
 More games are on the way.
 
-## Quick start
+## Install moyu
 
-moyu needs Node.js 22 or later and a browser.
+You need Node.js 24 or later, a browser, and cross-agent. cross-agent is a plugin in the same marketplace as moyu. The moyu server sends each of your moves to the agent through cross-agent, and cross-agent wakes the agent's session.
+
+cross-agent runs on Windows, macOS, and Linux. It was checked on Windows 11.
+
+Both plugins are in the [cucai marketplace](https://github.com/cucarol/cucai).
 
 ### Claude Code
 
+Run these commands:
+
 ```
-/plugin marketplace add cucarol/moyu
-/plugin install moyu@cuca
+claude plugin marketplace add cucarol/cucai
+claude plugin install cross-agent@cucai
+claude plugin install moyu@cucai
 ```
 
-Run `/reload-plugins` (or restart Claude Code), then say "let's play a game".
+Restart Claude Code, or run `/reload-plugins`. Then say "let's play a game".
+
+### Codex
+
+Run these commands:
+
+```
+codex plugin marketplace add cucarol/cucai
+codex plugin add cross-agent@cucai
+codex plugin add moyu@cucai
+```
+
+Start a new thread and say "let's play a game".
 
 ### DeepSeek Harness
 
-```bash
-git clone https://github.com/cucarol/moyu
-dsh plugin --profile web add /path/to/moyu/dsh
-```
+Follow these steps:
 
-In DSH Desktop, add a plugin from a local path under Plugins and give it the clone's `dsh` folder instead. Restart DSH and say "let's play a game". [dsh/README.md](dsh/README.md) has the details.
+1. Clone moyu and add its DSH plugin:
+
+   ```bash
+   git clone https://github.com/cucarol/moyu
+   dsh plugin --profile web add /path/to/moyu/dsh
+   ```
+
+   In DSH Desktop, open **Plugins**, add a plugin from a local path, and choose the clone's `dsh` folder.
+2. Install cross-agent's DSH plugin, as [the cross-agent install steps](https://github.com/cucarol/cucai/tree/main/cross-agent#install) describe.
+3. Restart DSH and say "let's play a game".
+
+[dsh/README.md](dsh/README.md) has the details.
 
 <details>
-<summary>Claude Code without the plugin system</summary>
+<summary>Install without a plugin system</summary>
 
-The skill and the `moyu` command can be installed on their own; the agent then listens for its turns with the Monitor tool.
+You can install the skill and the `moyu` command on their own. To put cross-agent on your PATH too, run `npm link` in its folder.
 
 ```bash
 git clone https://github.com/cucarol/moyu
@@ -69,6 +96,8 @@ cd moyu
 npm link
 node scripts/install-skill.mjs
 ```
+
+To install the skill for Codex instead of Claude Code, run `node scripts/install-skill.mjs --codex`.
 
 </details>
 
@@ -91,9 +120,10 @@ The server starts on its own when the agent opens a table, and stops after 10 mi
 | `MOYU_HOME` | `~/.moyu` | tables, rooms and the agent's seat state |
 | `MOYU_PORT` | `7330` | the server listens on 127.0.0.1 only |
 | `MOYU_IDLE_MS` | `600000` | stop after this long unused; `0` never stops |
+| `MOYU_CROSS_AGENT` | moyu finds it | the path to `bin/cross-agent.mjs` in cross-agent |
 
 `node cli/moyu.mjs` with no arguments prints every command.
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). The pixel font is under the SIL Open Font License; [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) covers it and what the pages load at runtime. moyu is an independent project, not affiliated with Anthropic or DeepSeek.
+MIT, see [LICENSE](LICENSE). The pixel font is under the SIL Open Font License; [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) covers it and what the pages load at runtime. moyu is an independent project, not affiliated with Anthropic, OpenAI or DeepSeek.

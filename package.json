@@ -1,8 +1,8 @@
 {
   "name": "moyu",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
-  "description": "Play luck games (roulette, 21, Yacht dice) with your AI agent, fully automatic: a Claude Code plugin and a DSH bundle",
+  "description": "Play luck games (roulette, 21, Yacht dice) with your AI agent, fully automatic: a Claude Code and Codex plugin and a DSH bundle",
   "license": "MIT",
   "author": "cucarol",
   "homepage": "https://github.com/cucarol/moyu#readme",
@@ -16,6 +16,7 @@
   "keywords": [
     "claude-code",
     "claude-code-plugin",
+    "codex",
     "agent",
     "game",
     "roulette",

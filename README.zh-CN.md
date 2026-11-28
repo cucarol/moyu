@@ -34,32 +34,59 @@
 
 更多游戏在路上。
 
-## 快速开始
+## 安装 moyu
 
-需要 Node.js 22 以上和一个浏览器。
+需要 Node.js 24 以上、一个浏览器和 cross-agent。cross-agent 是和 moyu 在同一个插件市场里的插件。moyu 的服务器通过 cross-agent 把你的每一步发给 agent，cross-agent 再叫醒 agent 所在的会话。
+
+cross-agent 可以在 Windows、macOS 和 Linux 上运行，在 Windows 11 上验证过。
+
+两个插件都在 [cucai 插件市场](https://github.com/cucarol/cucai)里。
 
 ### Claude Code
 
+运行这几条命令：
+
 ```
-/plugin marketplace add cucarol/moyu
-/plugin install moyu@cuca
+claude plugin marketplace add cucarol/cucai
+claude plugin install cross-agent@cucai
+claude plugin install moyu@cucai
 ```
 
-运行 `/reload-plugins`（或重启 Claude Code），然后说「来一局」。
+重启 Claude Code，或者运行 `/reload-plugins`。然后说「来一局」。
+
+### Codex
+
+运行这几条命令：
+
+```
+codex plugin marketplace add cucarol/cucai
+codex plugin add cross-agent@cucai
+codex plugin add moyu@cucai
+```
+
+开一个新对话，说「来一局」。
 
 ### DeepSeek Harness
 
-```bash
-git clone https://github.com/cucarol/moyu
-dsh plugin --profile web add /path/to/moyu/dsh
-```
+按这几步做：
 
-用 DSH Desktop 的话，在「插件」里从本地路径添加插件，选 clone 下来的 `dsh` 文件夹。重启 DSH，说「来一局」。详细说明见 [dsh/README.md](dsh/README.md)。
+1. clone moyu，添加它的 DSH 插件：
+
+   ```bash
+   git clone https://github.com/cucarol/moyu
+   dsh plugin --profile web add /path/to/moyu/dsh
+   ```
+
+   用 DSH Desktop 的话，打开**插件**，从本地路径添加插件，选 clone 下来的 `dsh` 文件夹。
+2. 安装 cross-agent 的 DSH 插件。做法见 [cross-agent 的安装说明](https://github.com/cucarol/cucai/tree/main/cross-agent#install)。
+3. 重启 DSH，说「来一局」。
+
+详细说明见 [dsh/README.md](dsh/README.md)。
 
 <details>
-<summary>不用插件系统装到 Claude Code</summary>
+<summary>不用插件系统安装</summary>
 
-也可以单独装技能和 `moyu` 命令，这时 agent 会用 Monitor 工具自己听牌桌的动静。
+也可以单独安装技能和 `moyu` 命令。要把 cross-agent 也放到 PATH 上，就在它的文件夹里运行 `npm link`。
 
 ```bash
 git clone https://github.com/cucarol/moyu
@@ -67,6 +94,8 @@ cd moyu
 npm link
 node scripts/install-skill.mjs
 ```
+
+要给 Codex 而不是 Claude Code 安装技能，运行 `node scripts/install-skill.mjs --codex`。
 
 </details>
 
@@ -89,9 +118,10 @@ agent 开桌时服务器会自己启动，10 分钟没人用就自己停。停�
 | `MOYU_HOME` | `~/.moyu` | 牌桌、房间和 agent 的座位状态 |
 | `MOYU_PORT` | `7330` | 只监听 127.0.0.1 |
 | `MOYU_IDLE_MS` | `600000` | 闲置多久后停止；`0` 表示永不停止 |
+| `MOYU_CROSS_AGENT` | moyu 自己找 | cross-agent 里 `bin/cross-agent.mjs` 的路径 |
 
 `node cli/moyu.mjs` 不带参数会列出所有命令。
 
 ## 许可
 
-MIT，见 [LICENSE](LICENSE)。像素字体使用 SIL Open Font License，它和页面运行时加载的库见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。moyu 是独立项目，和 Anthropic、DeepSeek 没有关联。
+MIT，见 [LICENSE](LICENSE)。像素字体使用 SIL Open Font License，它和页面运行时加载的库见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。moyu 是独立项目，和 Anthropic、OpenAI、DeepSeek 没有关联。

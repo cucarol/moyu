@@ -52,7 +52,7 @@ export class Table {
   // How long a move that isn't the agent's cue waits for more before it is told.
   static BATCH_MS = 1500;
   // After game over: how long the agent's seat stays open while the table is quiet, and
-  // how long after the human's page closes. Listeners follow a finished table as long.
+  // how long after the human's page closes. Frames still go to the agent's session that long.
   static LINGER_MS = Number(process.env.MOYU_LINGER_MS ?? 10 * 60 * 1000);
   static GRACE_MS = Number(process.env.MOYU_GRACE_MS ?? 60 * 1000);
 
@@ -64,6 +64,7 @@ export class Table {
     this.kind = game;
     this.id = randomBytes(4).toString('hex');
     this.room = room;
+    this.session = null; // the agent's session, which frames go to (a room's tables use the room's)
     this.lang = lang;
     this.createdAt = Date.now();
     this.updatedAt = this.createdAt;
@@ -84,8 +85,8 @@ export class Table {
   // re-armed agent is owed the same things it was owed before. Holds the seed and
   // the seat tokens: never send it to a client.
   toJSON() {
-    const { id, kind, room, lang, createdAt, updatedAt, seats, game, chat, told } = this;
-    return { v: 1, id, kind, room, lang, createdAt, updatedAt, seats, game: game.toJSON(), chat, told };
+    const { id, kind, room, session, lang, createdAt, updatedAt, seats, game, chat, told } = this;
+    return { v: 1, id, kind, room, session, lang, createdAt, updatedAt, seats, game: game.toJSON(), chat, told };
   }
 
   static fromJSON(data) {
@@ -94,6 +95,7 @@ export class Table {
     Object.assign(t, rest);
     t.kind ??= 'blackjack'; // tables saved before there was a choice
     t.room ??= null;
+    t.session ??= null;
     t.lang ??= null;
     t.game = KINDS[t.kind].Game.fromJSON(game);
     // saved when the human's seat could have a name
@@ -189,9 +191,9 @@ export class Table {
     return response;
   }
 
-  // After game over the agent's socket stays open for talk about the game: until the
+  // After game over the agent's seat stays open for talk about the game: until the
   // table has been quiet for LINGER_MS, or no human page has been open for GRACE_MS
-  // (a reload is not leaving). Then it closes with 1000 and listeners stop following.
+  // (a reload is not leaving). Then the seat closes: frames stop going to the agent.
   linger() {
     clearTimeout(this.lingerTimer);
     const agents = [...this.subs].filter((s) => s.seat.kind === 'agent');
@@ -219,11 +221,22 @@ export class Table {
   push(sub) {
     // While the agent asks with moyu next, its frames go there and nowhere else.
     if (!sub.waiter && this.waiters[sub.seat.id]?.active) return;
-    // A socket already closing must not mark the update as told, or a re-armed
-    // listener would never get it.
-    const before = { ...this.told[sub.seat.id] };
+    // A frame that didn't go out stays owed: the next frame or moyu next carries it.
+    const id = sub.seat.id;
+    const before = { ...this.told[id] };
     const text = this.agentUpdate(sub.seat);
-    if (text && sub.send(text) === false) this.told[sub.seat.id] = before;
+    if (!text) return;
+    const sent = sub.send(text);
+    if (sent === false) this.told[id] = before;
+    else if (sent?.then) {
+      // Delivery takes a moment; put the cursors back only if nothing was told since.
+      const after = JSON.stringify(this.told[id]);
+      sent.then((ok) => {
+        if (ok || JSON.stringify(this.told[id]) !== after) return;
+        this.told[id] = before;
+        this.onChange?.(this);
+      });
+    }
   }
 
   // moyu next: the agent's next frame, at once if one is owed, else when one comes or

@@ -15,7 +15,6 @@ export const TABLES = join(HOME, 'tables');
 const LAST = join(HOME, 'last');
 export const ROOMS = join(HOME, 'rooms');
 const LAST_ROOM = join(HOME, 'last-room');
-export const LISTENERS = join(HOME, 'listeners');
 export const BASE = `http://127.0.0.1:${process.env.MOYU_PORT ?? 7330}`;
 
 export async function api(path, init) {
@@ -47,16 +46,14 @@ export async function ensureServer() {
 
 const NAMES = { roulette: 'Roulette', blackjack: 'Blackjack', yacht: 'Yacht' };
 
-// session: who is playing (tables and rooms move to whichever session last acted on
-// them), or null. listening(): whether a listener follows that session for it, and
-// listeningLine what to say then; otherwise the output gives the WebSocket to listen on.
-export function createSeat({ session = null, listening = async () => false, listeningLine = '' } = {}) {
-  function bind(file, s) {
-    if (!session || s.session === session) return s;
-    s.session = session;
-    writeAtomic(file, JSON.stringify(s, null, 2));
-    return s;
-  }
+// What the agent is told about how its frames reach it.
+const HEARD = 'Frames come to this session on their own.';
+const UNHEARD = 'No session to send frames to: wait for them with moyu next.';
+
+// session(): the id of the agent session playing, which the server sends frames to, or null.
+// Asked only by the commands that open or join a table or room (new, room, start).
+export function createSeat({ session = async () => null } = {}) {
+  const heard = (id) => (id ? HEARD : UNHEARD);
 
   async function tableState(id) {
     if (!id) {
@@ -72,8 +69,7 @@ export function createSeat({ session = null, listening = async () => false, list
     try {
       s = JSON.parse(await readFile(file, 'utf8'));
     } catch {}
-    // A room's tables are heard through the room's socket.
-    if (s) return s.room ? s : bind(file, s);
+    if (s) return s;
     // A table started in a room: the room's seat sits at it. Note it like moyu new would,
     // commit included, the first time it is touched.
     for (const name of await readdir(ROOMS).catch(() => [])) {
@@ -81,7 +77,7 @@ export function createSeat({ session = null, listening = async () => false, list
       await ensureServer();
       const t = (await api(`/api/rooms/${room.id}/tables?k=${room.k}`).catch(() => [])).find((x) => x.id === id);
       if (!t) continue;
-      const s = { id, game: t.game, k: room.k, ws: `${BASE.replace('http', 'ws')}/ws?table=${id}&k=${room.k}`, commit: t.commit, room: room.id };
+      const s = { id, game: t.game, k: room.k, commit: t.commit, room: room.id };
       await mkdir(TABLES, { recursive: true });
       writeAtomic(join(TABLES, `${id}.json`), JSON.stringify(s, null, 2));
       writeAtomic(LAST, id);
@@ -99,19 +95,21 @@ export function createSeat({ session = null, listening = async () => false, list
       }
     }
     if (!/^[0-9a-f]+$/.test(id)) throw new Error(`bad room id: ${id}`);
-    const file = join(ROOMS, `${id}.json`);
-    let r;
     try {
-      r = JSON.parse(await readFile(file, 'utf8'));
+      return JSON.parse(await readFile(join(ROOMS, `${id}.json`), 'utf8'));
     } catch {
       throw new Error(`no room ${id} here: run moyu room`);
     }
-    return bind(file, r);
   }
 
-  async function roomText(r, text) {
-    return [`Room ${r.id} open.`, `Human's link: ${r.humanUrl}`, (await listening()) ? listeningLine : `Listen on: ${r.ws}`, '\n' + text].join('\n');
+  // The room's frames go to this session from now on.
+  async function sit(r) {
+    const id = await session();
+    if (id) await api(`/api/rooms/${r.id}/session`, { k: r.k, session: id });
+    return id;
   }
+
+  const roomText = (r, id, text) => [`Room ${r.id} open.`, `Human's link: ${r.humanUrl}`, heard(id), '\n' + text].join('\n');
 
   async function act(id, input) {
     const s = await tableState(id);
@@ -129,34 +127,37 @@ export function createSeat({ session = null, listening = async () => false, list
         if (!opts.new) {
           const r = await roomState().catch(() => null);
           const view = r && (await api(`/api/rooms/${r.id}/view?k=${r.k}`).catch(() => null));
-          if (view) return { text: await roomText(r, view.text) };
+          if (view) return { text: roomText(r, await sit(r), view.text) };
         }
-        const created = await api('/api/rooms', { scene: opts.scene ?? 'raft', agentName: opts.name });
-        const r = { id: created.id, k: created.agentToken, ws: created.agentWs, humanUrl: created.humanUrl, session };
+        const id = await session();
+        const created = await api('/api/rooms', { scene: opts.scene ?? 'raft', agentName: opts.name, session: id });
+        const r = { id: created.id, k: created.agentToken, humanUrl: created.humanUrl };
         await mkdir(ROOMS, { recursive: true });
         writeAtomic(join(ROOMS, `${r.id}.json`), JSON.stringify(r, null, 2));
         writeAtomic(LAST_ROOM, r.id);
-        return { text: await roomText(r, (await api(`/api/rooms/${r.id}/view?k=${r.k}`)).text) };
+        return { text: roomText(r, id, (await api(`/api/rooms/${r.id}/view?k=${r.k}`)).text) };
       }
       case 'start': {
         const r = await roomState(opts.room);
         await ensureServer();
+        await sit(r);
         const res = await api(`/api/rooms/${r.id}/start`, { k: r.k, game: rest[0], replace: opts.replace === true, rules: opts.rules });
         await tableState(res.table); // note the table and its commit now
         return { text: res.text };
       }
       case 'new': {
         await ensureServer();
-        const t = await api('/api/tables', { game: opts.game ?? 'roulette', agentName: opts.name, rules: opts.rules });
+        const id = await session();
+        const t = await api('/api/tables', { game: opts.game ?? 'roulette', agentName: opts.name, rules: opts.rules, session: id });
         await mkdir(TABLES, { recursive: true });
-        writeAtomic(join(TABLES, `${t.id}.json`), JSON.stringify({ id: t.id, game: t.game, k: t.agentToken, ws: t.agentWs, commit: t.commit, session }, null, 2));
+        writeAtomic(join(TABLES, `${t.id}.json`), JSON.stringify({ id: t.id, game: t.game, k: t.agentToken, commit: t.commit }, null, 2));
         writeAtomic(LAST, t.id);
         const { text } = await api(`/api/tables/${t.id}/view?k=${t.agentToken}`);
         return {
           text: [
             `${NAMES[t.game]}${t.rules === 'short' ? ' (short: one round)' : ''} table ${t.id} open. Sealed seed commit: ${t.commit}`,
             `Human's link: ${t.humanUrl}`,
-            (await listening()) ? listeningLine : `Listen for your turns on: ${t.agentWs}`,
+            heard(id),
             '\n' + text,
           ].join('\n'),
         };
@@ -219,7 +220,7 @@ export function createSeat({ session = null, listening = async () => false, list
       }
       case 'next': {
         // Waits (90 s by default) for the next frame, so a whole game can be played inside
-        // one turn; while the agent keeps asking, its listener stays quiet.
+        // one turn; while the agent keeps asking, nothing is sent to its session.
         const wait = Number(opts.wait ?? 90);
         if (opts.room) {
           const r = await roomState(opts.room);
@@ -232,12 +233,6 @@ export function createSeat({ session = null, listening = async () => false, list
         const { text, closed } = await api(`/api/tables/${s.id}/next?k=${s.k}&wait=${wait}`);
         if (closed) return { text: `[moyu ${s.id}] The table has closed: the talk after the game is over.` };
         return { text: text ?? `[moyu ${s.id}] Nothing new yet. Wait again: moyu next --table ${s.id}` };
-      }
-      case 'ws': {
-        // Also starts the server, so a listener re-armed with this URL can connect.
-        const s = opts.room ? await roomState(opts.room) : await tableState(opts.table);
-        await ensureServer();
-        return { text: s.ws };
       }
       case 'rules': {
         // A game's guide for the agent (rules, commands, how to play it), read when its first
