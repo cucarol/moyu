@@ -19,7 +19,7 @@ Two seats, one gun, a sealed load of live and blank shells, and items that are a
 
   Both start every round full. Items you don't use carry over, up to 6 in hand; more than that are lost. The loser of a round shoots first in the next.
 - **断线 (Disconnected)**, round 3 only: at 1 额度 you're cut off. 缓存命中 can't heal you any more, and the next live hit ends it. 作为一个 AI 语言模型 still refuses a hit.
-- **A short game** (`--rules short` on `moyu new` or `moyu start`, when the user wants a quick one): one round played like round 3: 4 额度, 3 items a load, 断线 at 1.
+- **A short game** (`moyu start roulette --rules short`, when the user wants a quick one): one round played like round 3: 4 额度, 3 items a load, 断线 at 1.
 - **What you see**: both 额度, both hands (items lie face up), the counts left, every shell fired or ejected. Private: what your own 思维链 showed. After a 提示词注入 on a shell nobody knew, the table only shows how many are left, not which.
 
 ## The items

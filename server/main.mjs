@@ -9,7 +9,6 @@ import { WebSocketServer } from './ws.mjs';
 import { createCourier } from './courier.mjs';
 import { Waiter } from './next.mjs';
 import { Room } from './room.mjs';
-import { KINDS, Table, rulesError } from './table.mjs';
 import { HOME, loadRooms, loadTables, saveRoom, saveTable, writeAtomic } from './store.mjs';
 
 const PORT = Number(process.env.MOYU_PORT ?? 7330);
@@ -29,8 +28,6 @@ function rememberName(result, input) {
   mkdirSync(HOME, { recursive: true });
   writeAtomic(PREFS, JSON.stringify(prefs, null, 2));
 }
-// The page each game's table is played on.
-const PAGES = { roulette: 'play.html', blackjack: 'play.html', yacht: 'play.html' };
 // Stop once nobody has used the server this long: no human page connected and no
 // request from an agent (CLI command, DSH tool). 0 means never.
 const IDLE_MS = Number(process.env.MOYU_IDLE_MS ?? 10 * 60 * 1000);
@@ -48,7 +45,6 @@ function persist(table) {
 // Frames to the agent go to the session that opened or joined the table or room. A room's
 // tables send through the room, so only a table of its own gets a session.
 const courier = createCourier();
-if (!courier.available) console.error('moyu: cross-agent not found yet (install it beside moyu, or set MOYU_CROSS_AGENT); until it is, agents get their frames only with moyu next');
 function seatSession(x, session) {
   for (const sub of [...x.subs]) if (sub.courier) x.subs.delete(sub);
   x.session = session || null;
@@ -147,7 +143,8 @@ const sockets = new Set(); // every open WebSocket, to close them on the way out
 let lastUsed = Date.now();
 let idleTimer = null;
 
-const humanHere = () => [...tables.values(), ...rooms.values()].some((x) => [...x.subs].some((s) => s.seat.kind === 'human'));
+// An open page only: a room's table also has a sub for the human seat, which relays to the room.
+const humanHere = () => [...tables.values(), ...rooms.values()].some((x) => [...x.subs].some((s) => s.page));
 
 // Checked when the idle window could have run out; a human page keeps it open however long.
 function idleCheck() {
@@ -210,7 +207,7 @@ const server = createServer(async (req, res) => {
       const seat = room.seatByToken(k ?? input.k);
       if (!seat) return send(res, 403, { error: 'bad seat token' });
 
-      if (req.method === 'GET' && parts[3] === 'view') return send(res, 200, seat.kind === 'human' ? room.humanState() : { text: room.view() });
+      if (req.method === 'GET' && parts[3] === 'view') return send(res, 200, seat.kind === 'human' ? room.humanState() : { text: room.view(), scene: room.scene });
       if (req.method === 'GET' && parts[3] === 'tables') return send(res, 200, room.tableList());
       if (req.method === 'GET' && parts[3] === 'next' && seat.kind === 'agent') return send(res, 200, { text: await room.next(waitMs(url), hangup(res)) });
       if (req.method === 'POST' && parts[3] === 'session' && seat.kind === 'agent') {
@@ -246,30 +243,6 @@ const server = createServer(async (req, res) => {
       })));
     }
 
-    if (req.method === 'POST' && url.pathname === '/api/tables') {
-      const opts = await body(req);
-      const game = opts.game ?? 'roulette';
-      if (!KINDS[game]) return send(res, 400, { error: `unknown game: ${game}; one of ${Object.keys(KINDS).join(', ')}` });
-      if (rulesError(game, opts.rules)) return send(res, 400, { error: rulesError(game, opts.rules) });
-      const table = new Table({ game, agentName: agentName(opts.agentName), rules: opts.rules });
-      const [human, agent] = table.seats;
-      // The opener shows the agent this board at once (moyu new, the DSH plugin's
-      // moyu_new), so nothing is owed to its session yet.
-      table.caughtUp(agent);
-      tables.set(table.id, table);
-      table.onChange = persist;
-      seatSession(table, opts.session);
-      table.changed();
-      return send(res, 200, {
-        id: table.id,
-        game,
-        ...(table.game.rules && { rules: table.game.rules }),
-        commit: table.game.view('agent').commit,
-        humanUrl: `${base}/t/${table.id}?k=${human.token}`,
-        agentToken: agent.token,
-      });
-    }
-
     if (parts[0] === 'api' && parts[1] === 'tables' && parts[2]) {
       const table = tables.get(parts[2]);
       if (!table) return send(res, 404, { error: 'no such table' });
@@ -286,7 +259,7 @@ const server = createServer(async (req, res) => {
 
       if (req.method === 'GET' && parts[3] === 'view') {
         if (seat.kind === 'human') return send(res, 200, table.humanState(seat));
-        return send(res, 200, { text: `[moyu ${table.id}] ${table.board(seat.id)}\n\n${table.game.waitingOn().includes(seat.id) ? table.prompt(seat.id) : 'Not your turn.'}` });
+        return send(res, 200, { text: `[moyu ${table.id}] ${table.board(seat.id)}\n\n${table.ask(seat.id)}` });
       }
       if (req.method === 'POST' && parts[3] === 'session' && seat.kind === 'agent') {
         // A room's table sends through the room.
@@ -317,8 +290,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (parts[0] === 'r' && parts[1]) return serveFile(res, 'room.html');
-    if (parts[0] === 't' && parts[1]) return serveFile(res, PAGES[tables.get(parts[1])?.kind] ?? 'play.html');
-    // At the root, so it covers /t/ and /r/: it shows "asleep" when a reload finds the server stopped.
+    // At the root, so it covers /r/: it shows "asleep" when a reload finds the server stopped.
     if (url.pathname === '/sw.js') return serveFile(res, 'sw.js');
     if (parts[0] === 'web' && parts[1] && !parts.some((p) => p.includes('..'))) return serveFile(res, parts.slice(1).join('/'));
     send(res, 404, { error: 'not found' });
@@ -361,6 +333,7 @@ wss.on('connection', (ws, req) => {
 function humanSub(ws, seat) {
   return {
     seat,
+    page: true,
     send: (data) => {
       if (ws.readyState !== ws.OPEN) return false;
       ws.send(data);

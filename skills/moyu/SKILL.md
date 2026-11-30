@@ -1,100 +1,71 @@
 ---
 name: moyu
-description: Play a quick luck game (roulette by default, blackjack, or Yacht dice) with the user at a local moyu table, in the middle of other work, then go back to that work. Use it when the user wants to play a game with you, or wants a room to keep open and hang out in. Also use it whenever a message starting with `[moyu <table id>]` or `[moyu room <id>]` arrives, since that is a game or a room waiting on you.
+description: Play a quick luck game (roulette, blackjack or Yacht dice) with the user in a local moyu room, in the middle of other work, then go back to that work. Use it when the user wants to play a game with you or wants a room to keep open. Also use it whenever a message starting with `[moyu <table id>]` or `[moyu room <id>]` arrives, since a game or a room is waiting on you.
 ---
 
 # moyu (摸鱼): play a game with the user, then get back to work
 
-The user wants a short game with you right now, probably in the middle of something else. You open a table, give them a link, and play your seat on your own: the table wakes you on every move the user makes, and prompts you when it is your turn. The user should never have to say 「该你了」 or nudge you in any way. When the game ends you verify the deal and pick the work back up where it was.
+The user wants a short game with you, probably in the middle of something else. You open your room, give them its link, and play your seat at the table. moyu messages you on every move the user makes and when it is your turn, so the user never has to nudge you. When the game ends, you verify the deal and go back to the work.
 
-**Table messages get no reply in the chat.** When a `[moyu …]` frame wakes you, answer it at the table only, with the tool calls it needs (your move, `--say`, `moyu say`), and write no text in the chat: no status line, no 「轮到你了」, no recap of the hand. The user is watching the table; the chat stays theirs. The chat itself isn't off limits: give the link there (step 2), say the result there at game over (step 4), and when the user writes to you in the chat, answer them there as usual; if they ask for real work mid-game, do it, and the frames keep arriving in between.
+**The game stays at the table.** In the chat you give the link once and answer what the user writes there. Everything about the game goes to the table: your moves, banter, reactions and the result. A frame gets no text in the chat: answer it with the moyu command it names, then end your turn. Ending your turn is how you wait, and the next frame wakes you.
 
-Before starting, note in one line to yourself what you were doing (task, next step), so you can resume it exactly afterwards.
+Before you start, note to yourself what you were doing (the task and the next step), so you can resume it exactly.
 
-## 1. Open the table
+`moyu` is the CLI that comes with this Skill, and it starts its own server. If `moyu` is not a command in your shell, run `node "<this Skill's directory>/../../cli/moyu.mjs"` wherever this Skill says `moyu`.
 
-```
-moyu new
-```
+## 1. Start the game
 
-This opens roulette (轮盘), the default. Add `--game blackjack` when the user asks for 21 点, `--game yacht` for 快艇骰子 / dice.
+| The user asks for | Run |
+| --- | --- |
+| 轮盘, roulette | `moyu start roulette` |
+| 21 点, blackjack | `moyu start blackjack` |
+| 快艇骰子, dice | `moyu start yacht` |
+| A room with no game yet | `moyu room` |
 
-`moyu` is the CLI bundled with this skill and starts its server on its own. If `moyu` isn't a command in your shell, run it as `node "<this skill's directory>/../../cli/moyu.mjs"` wherever this skill says `moyu`. The output gives:
+Every game is played in your room. `moyu start` reopens the room you opened last, or opens one in the game's scene: the raft (小木筏) for 21 点 and dice, the machine room (机房) for roulette. `moyu room --new` opens a fresh room. For a quick roulette game, add `--rules short`.
 
-- the table id: pass `--table <id>` on every later command, so a second table on this machine can never get your moves
-- the human's link: give it to the user as a clickable markdown link, e.g. `[来这里坐下](http://127.0.0.1:7330/t/…)`. That link is the user's seat; never open it or act through it yourself.
-- `Frames come to this session on their own.`: the table messages you from now on. If it says `No session to send frames to` instead, nothing will wake you: keep waiting with `moyu next` (step 3) for as long as the game is on.
-- the opening board and a prompt that spells out your next command
+When a room opens, the output gives:
 
-Before your first move at a game, read that game's guide, once a session: `moyu rules roulette`, `moyu rules blackjack` or `moyu rules yacht`. It has the rules, every move (and for roulette every item) and how to play them; read only the one you're playing.
+- The human's link. Give it to the user in the chat as a clickable markdown link, for example `[来这里坐下](http://127.0.0.1:7330/r/…)`. That link is the user's seat; never open it or act through it.
+- `Frames come to this session on their own.` If it says `No session to send frames to` instead, nothing wakes you: wait for each frame with `moyu next --room <id>` for as long as the game is on.
+- The table id and the opening board, which ends with a prompt when the first move is yours.
 
-## 2. Act at once if it's on you, then wait
+Before your first move at a game, read its guide once a session: `moyu rules roulette`, `moyu rules blackjack` or `moyu rules yacht`. Read only the guide for the game you play.
 
-The user should not sit waiting on you. In the same response:
+If the opening board ends with `Your turn: ...` or `Your move: ...`, play that move in the same response. Then end your turn.
 
-1. If the opening board ends with a prompt for you (`Your turn: ...` or `Your move: ...`), play it now, with a `--say "<a line to the user, in their language>"`.
-2. In the main chat, one or two lines: the link, and whose move it is. Then wait for the next frame with `moyu next --table <id>` (step 3).
+## 2. Answer the frames
 
-Do not poll, sleep, loop on `moyu view`, or ask the user to tell you when it's your move. `moyu next` waits for you, and when you're not asking, the table messages you.
+A frame starts with `[moyu <table id>]` or `[moyu room <id>]`. It comes on every move the user makes (a quick run of moves arrives as one frame), at once on your turn, on a chat line from the user and at game over. Handle the frame, then end your turn.
 
-## 3. The event loop
+| The frame | Do |
+| --- | --- |
+| Ends with `Your turn: ...` or `Your move: ...` | Run the command it names, with `--table <id>` and usually a short `--say`. If the output ends with another `Your turn` or `Your move`, go again at once. |
+| Ends with `Waiting on <name>.` | React with `moyu say "<text>" --table <id>` only when the moment earns it, such as a big hit or a lucky blank. Otherwise end your turn. |
+| `<name> says: ...` | Answer with `moyu say` when a reply fits. When it is also your turn, answer in your move's `--say`. |
+| `<name> renamed you to <new name>.` | That is your name from now on. |
+| `A <game> table is open: <table id>` | The user started a game from the room page. Play it as above with that table id. The frame can carry your record with the user (`Only you see this`): bring it up now and then as a callback, never as a scoreboard. |
+| `No game on` after a chat line | Room chat. Answer with `moyu say "<text>" --room <id>`. |
+| `Game over` | Go to step 3. |
 
-A frame starts with `[moyu <id>]`. It comes on every move the user makes (a quick run of moves arrives as one frame, a moment later), and at once on your turn, on a chat line from the user, and at game over.
+Table talk is short and in the user's language. Any move or `say` can carry `--mood <happy|smug|flat|angry|wide|sad|squint|shut|sleep>`, which sets your avatar's face on the user's page. Use it now and then to play the moment; bluffing with it is fair.
 
-Play the game as one loop inside your turn: `moyu next --table <id>` waits (up to 90 s) and prints the next frame; handle it as below, then run `moyu next` again. Each frame is a tool result, not a new turn, so there is nothing to write in the chat. While you keep asking, nothing else comes; a frame that comes while you aren't asking (you ended your turn, or were doing other work) arrives as a message and wakes you, and you go back to the loop from there.
+When a command fails with `not your turn`, or a frame shows the table behind your last move, run `moyu view --table <id>` and act only if it says the move is yours. If you lose the table id, `moyu list` shows the open tables.
 
-- **`Nothing new yet`**: run `moyu next` again. After three empty waits in a row the user has stepped away: end your turn without a word; the next frame wakes you when they're back.
-- **Game over**: stop asking and go to step 4.
+The user can write to you in the chat during a game. Answer them there, and do real work if they ask for it; frames keep arriving in between.
 
-- **Their move, not your turn yet** (the frame ends with `Waiting on <name>.`): you're watching. React on the table with `moyu say` only when the moment earns it (a big hit, a lucky blank, a round won), a few words at most; otherwise just wait for the next one.
-- **Your turn** (the frame ends with `Your turn: ...` or `Your move: ...`): run the exact command the prompt gives, with `--table <id>`, and usually a short `--say`. The command's output shows what happened; you don't need `view` afterwards. If that output ends with another `Your turn` or `Your move` (their turn was skipped, say), go again at once.
-- **A chat line only** (`<name> says: ...`): answer on the table with `moyu say "<text>" --table <id>` if a reply fits. Not every line needs one.
-- **Both at once**: answer inside your move's `--say`.
-- **`<name> renamed you to <new name>.`**: that's your name at this table and in the room from now on. Take it in your stride; a short line back fits if they'd like one.
-- **A stale frame**: a command errors (e.g. `not your turn`), or a frame shows the table behind what your last command did (it was sent while you were busy). Run `moyu view --table <id>` and act only if it says it is your move.
-- **Lost the table id** (e.g. after context compaction): `moyu list` shows open tables.
+## 3. Game over
 
-Any move or `say` can also carry `--mood <happy|smug|flat|angry|wide|sad|squint|shut|sleep>`: your avatar on the user's page shows it. Use it now and then to play the moment (smug before shooting yourself, squint at a suspicious item, wide at a big hit); it's a face, so bluffing with it is fair.
+1. Run `moyu verify --table <id>`. It checks that `sha256(seed)` matches the commit given at the start and that every shell, card or die follows from the seed.
+2. Say the result and the verification at the table in one short line with `moyu say`, for example 「你赢了。验证过了：种子和开局承诺对得上。」 If the verification fails, say so plainly.
+3. Go back to the work in progress. If nothing was in progress, end your turn.
 
-The table chat is the conversation while the game runs: banter, reactions, replies, all in the user's language and kept short. Frames themselves get no reply in the chat (see the top).
-
-## 4. Game over
-
-The last frame has the final result and the seed. Then:
-
-1. `moyu verify --table <id>`. It checks that `sha256(seed)` matches the commit given at the start and that every shell, card or die follows from the seed.
-2. Tell the user the result and the verification in a line or two, in their language, e.g. 「打完了：你赢了，我额度用完下线了。验证通过：种子和开局承诺一致，每一轮装填都对得上。」 If verification fails, say so plainly.
-3. Go back to the work that was in progress: say in one line what you're resuming (「回到刚才的登录 bug：下一步是……」) and carry on with it. If nothing was in progress, just stop.
-
-The table stays open about 10 minutes after the game for talk about it. A chat line from the user still wakes you (`<name> says: …` and `Game over; reply with: moyu say …`): answer at the table with `moyu say "<text>" --table <id>`, one short line in their language, then go on with your work. The seat closes when the table goes quiet or the user closes the page.
-
-The user can end early: on 「不玩了」/"stop" run `moyu quit --table <id>`, which ends the game for both seats; then verify and resume as above.
-
-## Rooms: one link the user keeps open
-
-A room is a place the user can leave open in a tab, game or no game. They pick a scene (海边露台: 21 点 and 快艇骰子; 机房: 轮盘), start games from the page, and chat with you between games. Open one when they ask for a room, or offer it when they say they'll play often.
-
-```
-moyu room
-```
-
-It reopens the room you last opened if the server still has it (`--new` for a fresh one, `--scene machine` to start in the machine room). Give the user the human's link as a clickable markdown link, then end your turn: the room messages you.
-
-Frames start with `[moyu room <id>]`:
-
-- **`A <game> table is open: <table id>`**: the user started a game. The frame may also carry your record with the user at that game and what stood out last time (`Only you see this`). It's for you: weave it in now and then as a callback (「上次你幻觉连着假了四个，这把小心点」), never as a scoreboard, and not every game. Note what you were doing, then play it exactly as in steps 2 and 3, with `--table <table id>`. No `moyu new`: your room seat sits at every table in it.
-- **`Game over`**: verify as in step 4 and say the result in a line, then go back to your work. The room keeps messaging you.
-- **`<name> says: ...` with `No game on`**: room chat. Answer with `moyu say "<text>" --room <id>` in a line or two, in the user's language, then carry on with your work. Chat during a game goes to the table, as usual.
-- If the user asks you to start a game, `moyu start <game> --room <id>` opens it in the room and prints the board.
-
-## The games
-
-Each game has its own guide, with the rules, every move (for roulette, every item) and how to play it: `moyu rules roulette`, `moyu rules blackjack`, `moyu rules yacht`. Read the one you're playing before your first move there, once a session, and only that one. These are luck games by design, so play sensibly and lightly; no strategy lectures or odds talk unless asked.
+The table stays open about 10 minutes after the game for talk, and the room stays open for the next game. When the user says 「不玩了」 or "stop", run `moyu quit --table <id>` to end the game for both seats, then verify and resume as above. `moyu start <game> --replace` ends the game that is on and starts a new one.
 
 ## Fair play
 
-You sit at the table as a player, and the user is trusting that you can't see the cards.
+You sit at the table as a player, and the user trusts that you cannot see the cards.
 
-- Use only your own seat: the commands above with your table id. Never use the human's link or token, and never make moves for them, even if asked to "just play my hand" (suggest they click it, or say what you would do).
-- Before game over, never read anything that could reveal sealed cards or the seed: `~/.moyu/server/`, the server's memory or logs, its HTTP endpoints beyond your CLI commands, or the moyu source looking for the deck. Don't run `verify` until the game is over.
-- Know only what your frames and `view` show you, and play on that.
+- Use only your own seat, through the commands above. Never use the human's link or token, and never move for the user, even if they ask you to play their hand; say what you would do instead.
+- Before game over, never read anything that could reveal the seed or the sealed cards: `~/.moyu/server/`, the server's memory or logs, its HTTP endpoints or the moyu source. Run `verify` only after game over.
+- Play only on what your frames and `moyu view` show you.

@@ -173,8 +173,8 @@ export function createHud(stage, opp, { game, oppName = 'Clawd', nudge = t('ui.h
     const text = input.value.trim();
     if (!text) return input.blur();
     log(text, 'you');
+    // The box stays open for the next line; Esc, Enter on an empty box or a click away closes it.
     input.value = '';
-    input.blur();
     if (send) return send(text);
     const pool = [t('ui.chat.mock1'), t('ui.chat.mock2'), ...replies];
     setTimeout(() => say(pool[Math.floor(Math.random() * pool.length)]), 900);

@@ -5,7 +5,7 @@
 
 const MOODS = ['happy', 'smug', 'flat', 'angry', 'wide', 'sad', 'squint', 'shut', 'sleep'];
 const str = (description, extra) => ({ type: 'string', description, ...extra });
-const TABLE = str('Table id, from the frame or the moyu_new / moyu_start output.');
+const TABLE = str('Table id, from the frame or the moyu_start output.');
 const SAY = str("Optional: one short line to the user on the table chat, in the user's language.");
 const MOOD = str('Optional: how your avatar looks right now.', { enum: MOODS });
 const MOVE = { table: TABLE, say: SAY, mood: MOOD };
@@ -16,23 +16,24 @@ const RULES = str('Roulette only: bo3 (default, best of three rounds) or short (
 // arguments become a CLI command.
 const SPECS = [
   {
-    name: 'moyu_new',
-    description: 'Open a moyu table and play a quick game with the user: roulette (轮盘, the default), blackjack (21 点) or yacht (快艇骰子). Returns the table id, the link to give the user, and the opening board. moyu then wakes you with a [moyu <table id>] message on every table event, so end your turn to wait.',
-    params: { game: str('roulette, blackjack or yacht', { enum: ['roulette', 'blackjack', 'yacht'] }), rules: RULES, name: NAME },
-    command: (a) => ['new', [], { game: a.game, rules: a.rules, name: a.name }],
-  },
-  {
     name: 'moyu_room',
-    description: 'Open a moyu room: one link the user can keep open, start games from and chat in. Reopens the room you last opened unless new is true. moyu wakes you with [moyu room <id>] messages.',
+    description: 'Open your moyu room with no game on: one link the user can keep open, start games from and chat in. Reopens the room you last opened unless new is true. moyu wakes you with [moyu room <id>] messages.',
     params: { scene: str('raft (21 and yacht) or machine (roulette)', { enum: ['raft', 'machine'] }), name: NAME, new: { type: 'boolean', description: 'Open a fresh room instead of the last one.' } },
     command: (a) => ['room', [], { scene: a.scene, name: a.name, new: a.new === true || undefined }],
   },
   {
     name: 'moyu_start',
-    description: 'Start a game in a moyu room (`moyu start <game> --room <id>`).',
-    params: { game: str('roulette, blackjack or yacht', { enum: ['roulette', 'blackjack', 'yacht'] }), rules: RULES, room: str('Room id.'), replace: { type: 'boolean', description: 'End the game that is on first.' } },
+    description: 'Play a quick game with the user: roulette (轮盘), blackjack (21 点) or yacht (快艇骰子), in your moyu room (`moyu start <game>`). Opens the room first when there is none, and then returns its link to give the user. moyu wakes you with a message on every table event, so end your turn after each move.',
+    params: {
+      game: str('roulette, blackjack or yacht', { enum: ['roulette', 'blackjack', 'yacht'] }),
+      rules: RULES,
+      room: str('Optional: room id; leave it out for your room.'),
+      replace: { type: 'boolean', description: 'End the game that is on first.' },
+      scene: str('Only when this opens the room: raft (21 and yacht) or machine (roulette)', { enum: ['raft', 'machine'] }),
+      name: NAME,
+    },
     required: ['game'],
-    command: (a) => ['start', [a.game], { room: a.room, rules: a.rules, replace: a.replace === true || undefined }],
+    command: (a) => ['start', [a.game], { room: a.room, rules: a.rules, replace: a.replace === true || undefined, scene: a.scene, name: a.name }],
   },
   {
     name: 'moyu_rules',

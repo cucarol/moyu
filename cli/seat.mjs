@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { commitOf, sameLog } from '../server/seal.mjs';
 import { KINDS } from '../server/table.mjs';
+import { SCENES } from '../server/room.mjs';
 import { HOME, writeAtomic } from '../server/store.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -46,12 +47,13 @@ export async function ensureServer() {
 
 const NAMES = { roulette: 'Roulette', blackjack: 'Blackjack', yacht: 'Yacht' };
 
-// What the agent is told about how its frames reach it.
-const HEARD = 'Frames come to this session on their own.';
+// What the agent is told about how its frames reach it. With a session, the whole game is
+// played at the table: a move, then the end of the turn, and the next frame wakes it.
+const HEARD = 'Give the human the link. From then on play only at the table: after each move end your turn, and write nothing about the game in the chat. Frames come to this session on their own.';
 const UNHEARD = 'No session to send frames to: wait for them with moyu next.';
 
 // session(): the id of the agent session playing, which the server sends frames to, or null.
-// Asked only by the commands that open or join a table or room (new, room, start).
+// Asked only by the commands that open or join a room (room, start).
 export function createSeat({ session = async () => null } = {}) {
   const heard = (id) => (id ? HEARD : UNHEARD);
 
@@ -60,7 +62,7 @@ export function createSeat({ session = async () => null } = {}) {
       try {
         id = (await readFile(LAST, 'utf8')).trim();
       } catch {
-        throw new Error('no table yet: run moyu new');
+        throw new Error('no table yet: start a game with moyu start <game>');
       }
     }
     if (!/^[0-9a-f]+$/.test(id)) throw new Error(`bad table id: ${id}`);
@@ -70,8 +72,8 @@ export function createSeat({ session = async () => null } = {}) {
       s = JSON.parse(await readFile(file, 'utf8'));
     } catch {}
     if (s) return s;
-    // A table started in a room: the room's seat sits at it. Note it like moyu new would,
-    // commit included, the first time it is touched.
+    // Every table is started in a room, and the room's seat sits at it. Note it, commit
+    // included, the first time it is touched.
     for (const name of await readdir(ROOMS).catch(() => [])) {
       const room = JSON.parse(await readFile(join(ROOMS, name), 'utf8'));
       await ensureServer();
@@ -111,6 +113,24 @@ export function createSeat({ session = async () => null } = {}) {
 
   const roomText = (r, id, text) => [`Room ${r.id} open.`, `Human's link: ${r.humanUrl}`, heard(id), '\n' + text].join('\n');
 
+  // The room last opened if the server still has it (fresh: never), else a new one; this
+  // session sits in it. Resolves to { r, id, view } with the room's view ({ text, scene }).
+  async function openRoom({ fresh = false, scene, name } = {}) {
+    await ensureServer();
+    if (!fresh) {
+      const r = await roomState().catch(() => null);
+      const view = r && (await api(`/api/rooms/${r.id}/view?k=${r.k}`).catch(() => null));
+      if (view) return { r, id: await sit(r), view };
+    }
+    const id = await session();
+    const created = await api('/api/rooms', { scene: scene ?? 'raft', agentName: name, session: id });
+    const r = { id: created.id, k: created.agentToken, humanUrl: created.humanUrl };
+    await mkdir(ROOMS, { recursive: true });
+    writeAtomic(join(ROOMS, `${r.id}.json`), JSON.stringify(r, null, 2));
+    writeAtomic(LAST_ROOM, r.id);
+    return { r, id, view: await api(`/api/rooms/${r.id}/view?k=${r.k}`) };
+  }
+
   async function act(id, input) {
     const s = await tableState(id);
     await ensureServer();
@@ -122,45 +142,32 @@ export function createSeat({ session = async () => null } = {}) {
   async function run(cmd, rest, opts) {
     switch (cmd) {
       case 'room': {
-        // The room last opened, if the server still has it; otherwise a new one.
-        await ensureServer();
-        if (!opts.new) {
-          const r = await roomState().catch(() => null);
-          const view = r && (await api(`/api/rooms/${r.id}/view?k=${r.k}`).catch(() => null));
-          if (view) return { text: roomText(r, await sit(r), view.text) };
-        }
-        const id = await session();
-        const created = await api('/api/rooms', { scene: opts.scene ?? 'raft', agentName: opts.name, session: id });
-        const r = { id: created.id, k: created.agentToken, humanUrl: created.humanUrl };
-        await mkdir(ROOMS, { recursive: true });
-        writeAtomic(join(ROOMS, `${r.id}.json`), JSON.stringify(r, null, 2));
-        writeAtomic(LAST_ROOM, r.id);
-        return { text: roomText(r, id, (await api(`/api/rooms/${r.id}/view?k=${r.k}`)).text) };
+        const { r, id, view } = await openRoom({ fresh: opts.new === true, scene: opts.scene, name: opts.name });
+        return { text: roomText(r, id, view.text) };
       }
       case 'start': {
-        const r = await roomState(opts.room);
-        await ensureServer();
-        await sit(r);
-        const res = await api(`/api/rooms/${r.id}/start`, { k: r.k, game: rest[0], replace: opts.replace === true, rules: opts.rules });
+        // In the room given; else the last one, or a new one when the server has none, and
+        // then the room's link leads the output. A game of another scene moves the room
+        // there first, as the human's page does.
+        const game = rest[0];
+        const replace = opts.replace === true;
+        const home = Object.keys(SCENES).find((s) => SCENES[s].games.includes(game));
+        let r;
+        let opened = null;
+        let view;
+        if (opts.room) {
+          r = await roomState(opts.room);
+          await ensureServer();
+          await sit(r);
+          view = await api(`/api/rooms/${r.id}/view?k=${r.k}`);
+        } else {
+          opened = await openRoom({ scene: opts.scene ?? home, name: opts.name });
+          ({ r, view } = opened);
+        }
+        if (home && view.scene !== home) await api(`/api/rooms/${r.id}/scene`, { k: r.k, scene: home, replace });
+        const res = await api(`/api/rooms/${r.id}/start`, { k: r.k, game, replace, rules: opts.rules });
         await tableState(res.table); // note the table and its commit now
-        return { text: res.text };
-      }
-      case 'new': {
-        await ensureServer();
-        const id = await session();
-        const t = await api('/api/tables', { game: opts.game ?? 'roulette', agentName: opts.name, rules: opts.rules, session: id });
-        await mkdir(TABLES, { recursive: true });
-        writeAtomic(join(TABLES, `${t.id}.json`), JSON.stringify({ id: t.id, game: t.game, k: t.agentToken, commit: t.commit }, null, 2));
-        writeAtomic(LAST, t.id);
-        const { text } = await api(`/api/tables/${t.id}/view?k=${t.agentToken}`);
-        return {
-          text: [
-            `${NAMES[t.game]}${t.rules === 'short' ? ' (short: one round)' : ''} table ${t.id} open. Sealed seed commit: ${t.commit}`,
-            `Human's link: ${t.humanUrl}`,
-            heard(id),
-            '\n' + text,
-          ].join('\n'),
-        };
+        return { text: opened ? roomText(r, opened.id, res.text) : res.text };
       }
       case 'view': {
         if (opts.room) {
@@ -222,13 +229,14 @@ export function createSeat({ session = async () => null } = {}) {
         // Waits (90 s by default) for the next frame, so a whole game can be played inside
         // one turn; while the agent keeps asking, nothing is sent to its session.
         const wait = Number(opts.wait ?? 90);
-        if (opts.room) {
-          const r = await roomState(opts.room);
+        // A room's table sends through the room, so its frames are waited for there.
+        const s = opts.room ? null : await tableState(opts.table);
+        if (opts.room || s.room) {
+          const r = await roomState(opts.room ?? s.room);
           await ensureServer();
           const { text } = await api(`/api/rooms/${r.id}/next?k=${r.k}&wait=${wait}`);
           return { text: text ?? `[moyu room ${r.id}] Nothing new yet. Wait again: moyu next --room ${r.id}` };
         }
-        const s = await tableState(opts.table);
         await ensureServer();
         const { text, closed } = await api(`/api/tables/${s.id}/next?k=${s.k}&wait=${wait}`);
         if (closed) return { text: `[moyu ${s.id}] The table has closed: the talk after the game is over.` };

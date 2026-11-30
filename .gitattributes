@@ -1,1 +1,5 @@
 bin/* text eol=lf
+# cross-agent, built by scripts/build-cross-agent.mjs from vendor/cross-agent
+server/cross-agent.mjs linguist-generated=true eol=lf
+dsh/cross-agent-dsh.mjs linguist-generated=true eol=lf
+vendor/** linguist-vendored=true

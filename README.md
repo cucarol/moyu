@@ -8,9 +8,9 @@ moyu means "slack off".
 
 ![moyu](docs/media/moyu-en.jpg)
 
-Say "let's play a game" and your agent opens a table and gives you a link. You play in the browser, at a 3D pixel table; the agent plays its own seat from the session.
+Say "let's play a game" and your agent opens its room and gives you a link. You play in the browser, at a 3D pixel table; the agent plays its own seat from the session.
 
-It's fully automatic: after that one line you never have to prompt it, and never tell it "your turn". Every move you make wakes it up. It plays, talks to you at the table, and when the game is over it checks that the deal was fair.
+It's fully automatic: after that one line you never have to prompt it, and never tell it "your turn". Every move you make wakes it up. It plays and talks to you at the table, and when the game is over it checks that the deal was fair. The game stays at the table, and your chat with the agent stays free for work.
 
 ## The games
 
@@ -32,17 +32,15 @@ Heads-up with no dealer: both seats are equal players, each with a hole card. Tw
 
 The classic: five dice, three rolls a turn, twelve categories, and the higher total wins. On the raft too.
 
-Besides single games there are **rooms**: one link you keep open in a tab, where either of you starts games and you chat between them. The page speaks English, 简体中文, 繁體中文, 日本語, 한국어, Español, Français, Deutsch, Português and Русский.
+Every game is played in a **room**: one link you keep open in a tab, where either of you starts games and you chat between them. The page speaks English, 简体中文, 繁體中文, 日本語, 한국어, Español, Français, Deutsch, Português and Русский.
 
 More games are on the way.
 
 ## Install moyu
 
-You need Node.js 24 or later, a browser, and cross-agent. cross-agent is a plugin in the same marketplace as moyu. The moyu server sends each of your moves to the agent through cross-agent, and cross-agent wakes the agent's session.
+You need Node.js 24 or later and a browser. moyu is in the [cucai marketplace](https://github.com/cucarol/cucai).
 
-cross-agent runs on Windows, macOS, and Linux. It was checked on Windows 11.
-
-Both plugins are in the [cucai marketplace](https://github.com/cucarol/cucai).
+moyu carries its own copy of cross-agent, so you don't install cross-agent for it. The moyu server sends each of your moves to the agent through that copy, and cross-agent wakes the agent's session. cross-agent runs on Windows, macOS, and Linux. It was checked on Windows 11.
 
 ### Claude Code
 
@@ -50,7 +48,6 @@ Run these commands:
 
 ```
 claude plugin marketplace add cucarol/cucai
-claude plugin install cross-agent@cucai
 claude plugin install moyu@cucai
 ```
 
@@ -62,7 +59,6 @@ Run these commands:
 
 ```
 codex plugin marketplace add cucarol/cucai
-codex plugin add cross-agent@cucai
 codex plugin add moyu@cucai
 ```
 
@@ -80,15 +76,14 @@ Follow these steps:
    ```
 
    In DSH Desktop, open **Plugins**, add a plugin from a local path, and choose the clone's `dsh` folder.
-2. Install cross-agent's DSH plugin, as [the cross-agent install steps](https://github.com/cucarol/cucai/tree/main/cross-agent#install) describe.
-3. Restart DSH and say "let's play a game".
+2. Restart DSH and say "let's play a game".
 
 [dsh/README.md](dsh/README.md) has the details.
 
 <details>
 <summary>Install without a plugin system</summary>
 
-You can install the skill and the `moyu` command on their own. To put cross-agent on your PATH too, run `npm link` in its folder.
+You can install the skill and the `moyu` command on their own.
 
 ```bash
 git clone https://github.com/cucarol/moyu
@@ -120,7 +115,7 @@ The server starts on its own when the agent opens a table, and stops after 10 mi
 | `MOYU_HOME` | `~/.moyu` | tables, rooms and the agent's seat state |
 | `MOYU_PORT` | `7330` | the server listens on 127.0.0.1 only |
 | `MOYU_IDLE_MS` | `600000` | stop after this long unused; `0` never stops |
-| `MOYU_CROSS_AGENT` | moyu finds it | the path to `bin/cross-agent.mjs` in cross-agent |
+| `MOYU_CROSS_AGENT` | the copy in moyu | the path to another cross-agent's `bin/cross-agent.mjs` |
 
 `node cli/moyu.mjs` with no arguments prints every command.
 

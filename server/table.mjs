@@ -292,7 +292,7 @@ export class Table {
     } else if (waiting) {
       lines.push('', this.board(seat.id), '', this.prompt(seat.id));
     } else if (force || moved) {
-      lines.push('', this.board(seat.id), '', `Waiting on ${g.waitingOn().map((id) => this.name(id, seat.id)).join(', ')}.`);
+      lines.push('', this.board(seat.id), '', this.ask(seat.id));
     }
     return `[moyu ${this.id}] ` + lines.join('\n');
   }
@@ -318,6 +318,15 @@ export class Table {
 
   board(viewer) {
     return this.kindOf.text.board(this.game, viewer, (id) => this.name(id, viewer), this.lang ?? DEFAULT_LANG);
+  }
+
+  // The line under the board, the same in frames and views: the seat's prompt when the table
+  // waits on it, else who it waits on.
+  ask(viewer) {
+    const g = this.game;
+    if (g.waitingOn().includes(viewer)) return this.prompt(viewer);
+    if (g.phase === 'over') return 'The game is over.';
+    return `Waiting on ${g.waitingOn().map((id) => this.name(id, viewer)).join(', ')}.`;
   }
 
   // Commands carry the table id so an agent with several tables open copies the right one.

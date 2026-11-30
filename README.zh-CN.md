@@ -6,9 +6,9 @@
 
 ![moyu](docs/media/moyu-zh.jpg)
 
-你说一句「来一局」，agent 就开一张桌，把链接给你。你在浏览器里玩（3D 像素牌桌），agent 在会话里玩它自己那一座。
+你说一句「来一局」，agent 就打开它的房间，把链接给你。你在浏览器里玩（3D 像素牌桌），agent 在会话里玩它自己那一座。
 
-全程自动：说完那一句，你就不用再给它发任何消息，也不用提醒它「该你了」。你每走一步，它都会被自动叫醒，自己出牌、在牌桌上跟你聊天，一局结束还会自己验证发牌是否公平。
+全程自动：说完那一句，你就不用再给它发任何消息，也不用提醒它「该你了」。你每走一步，它都会被自动叫醒，自己出牌、在牌桌上跟你聊天，一局结束还会自己验证发牌是否公平。游戏都在牌桌上，你和 agent 的对话框留给干活。
 
 ## 游戏
 
@@ -30,17 +30,15 @@
 
 经典玩法：五颗骰子，每回合掷三次，十二个格子，总分高的赢。也在木筏上。
 
-除了单局，还有**房间**：一个一直开着的标签页，两边都可以开局，局与局之间可以聊天。页面支持 English、简体中文、繁體中文、日本語、한국어、Español、Français、Deutsch、Português、Русский。
+每局游戏都在**房间**里：一个一直开着的标签页，两边都可以开局，局与局之间可以聊天。页面支持 English、简体中文、繁體中文、日本語、한국어、Español、Français、Deutsch、Português、Русский。
 
 更多游戏在路上。
 
 ## 安装 moyu
 
-需要 Node.js 24 以上、一个浏览器和 cross-agent。cross-agent 是和 moyu 在同一个插件市场里的插件。moyu 的服务器通过 cross-agent 把你的每一步发给 agent，cross-agent 再叫醒 agent 所在的会话。
+需要 Node.js 24 以上和一个浏览器。moyu 在 [cucai 插件市场](https://github.com/cucarol/cucai)里。
 
-cross-agent 可以在 Windows、macOS 和 Linux 上运行，在 Windows 11 上验证过。
-
-两个插件都在 [cucai 插件市场](https://github.com/cucarol/cucai)里。
+moyu 自带一份 cross-agent，不用为它另装 cross-agent。moyu 的服务器通过这份 cross-agent 把你的每一步发给 agent，cross-agent 再叫醒 agent 所在的会话。cross-agent 可以在 Windows、macOS 和 Linux 上运行，在 Windows 11 上验证过。
 
 ### Claude Code
 
@@ -48,7 +46,6 @@ cross-agent 可以在 Windows、macOS 和 Linux 上运行，在 Windows 11 上�
 
 ```
 claude plugin marketplace add cucarol/cucai
-claude plugin install cross-agent@cucai
 claude plugin install moyu@cucai
 ```
 
@@ -60,7 +57,6 @@ claude plugin install moyu@cucai
 
 ```
 codex plugin marketplace add cucarol/cucai
-codex plugin add cross-agent@cucai
 codex plugin add moyu@cucai
 ```
 
@@ -78,15 +74,14 @@ codex plugin add moyu@cucai
    ```
 
    用 DSH Desktop 的话，打开**插件**，从本地路径添加插件，选 clone 下来的 `dsh` 文件夹。
-2. 安装 cross-agent 的 DSH 插件。做法见 [cross-agent 的安装说明](https://github.com/cucarol/cucai/tree/main/cross-agent#install)。
-3. 重启 DSH，说「来一局」。
+2. 重启 DSH，说「来一局」。
 
 详细说明见 [dsh/README.md](dsh/README.md)。
 
 <details>
 <summary>不用插件系统安装</summary>
 
-也可以单独安装技能和 `moyu` 命令。要把 cross-agent 也放到 PATH 上，就在它的文件夹里运行 `npm link`。
+也可以单独安装技能和 `moyu` 命令。
 
 ```bash
 git clone https://github.com/cucarol/moyu
@@ -118,7 +113,7 @@ agent 开桌时服务器会自己启动，10 分钟没人用就自己停。停�
 | `MOYU_HOME` | `~/.moyu` | 牌桌、房间和 agent 的座位状态 |
 | `MOYU_PORT` | `7330` | 只监听 127.0.0.1 |
 | `MOYU_IDLE_MS` | `600000` | 闲置多久后停止；`0` 表示永不停止 |
-| `MOYU_CROSS_AGENT` | moyu 自己找 | cross-agent 里 `bin/cross-agent.mjs` 的路径 |
+| `MOYU_CROSS_AGENT` | moyu 自带的那份 | 另一份 cross-agent 的 `bin/cross-agent.mjs` 的路径 |
 
 `node cli/moyu.mjs` 不带参数会列出所有命令。
 

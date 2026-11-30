@@ -1,6 +1,6 @@
 {
   "name": "moyu-dsh",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "moyu (摸鱼) for DeepSeek Harness: play luck games with your DSH session mid-work; the plugin wakes it on its turns.",
   "type": "module",

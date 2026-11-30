@@ -337,7 +337,7 @@ export class Room {
     const head = `[moyu room ${this.id}] Scene: ${this.scene} (games: ${SCENES[this.scene].games.join(', ')}).`;
     const t = this.table;
     if (!this.live) return `${head} No game on.\nStart one: moyu start <game> --room ${this.id}\nTalk: moyu say "<text>" --room ${this.id}`;
-    return `${head} Game on: ${TITLES[t.kind]} table ${t.id}.\n\n${t.board('agent')}\n\n${t.game.waitingOn().includes('agent') ? t.prompt('agent') : 'Not your turn.'}`;
+    return `${head} Game on: ${TITLES[t.kind]} table ${t.id}.\n\n${t.board('agent')}\n\n${t.ask('agent')}`;
   }
 
   // The tables played here with their commits, so the agent's CLI can verify them.

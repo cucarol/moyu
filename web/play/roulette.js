@@ -2405,8 +2405,10 @@ export function mount(stage, { scene, createHud, table, k, director } = {}) {
       queue.push(s);
       drain();
     };
-    ws.onclose = async () => {
+    ws.onclose = async (e) => {
       if (closed || v?.phase === 'over') return;
+      // The server knows no such table: a finished one is pruned when the server starts again.
+      if (e.code === 4003) return status(t('ui.table.gone'));
       // The server stops when nobody uses it, and only the agent's next command starts it.
       const up = await serverUp();
       status(t(up ? 'ui.roulette.reconnecting' : 'ui.table.asleep'));

@@ -1,6 +1,6 @@
 {
   "name": "moyu",
-  "description": "Play luck games with your Claude Code session at a 3D pixel table in your browser: it opens the table, hears every move and plays its own seat, fully automatic.",
+  "description": "Play luck games with your Claude Code session at a 3D pixel table in your browser: it opens its room, hears every move and plays its own seat, fully automatic.",
   "license": "MIT",
   "icon": "./.claude-plugin/icon.png",
   "author": {
