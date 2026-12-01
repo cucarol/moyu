@@ -25,7 +25,7 @@ The pages import this from jsDelivr when they open; no copy of it is in the repo
 - Every sound effect, the ambience and the agent's voice are synthesized at runtime with the Web Audio API (`web/play/audio.js`, `web/play/dididudu.js`); there are no recordings or sample files. See `web/play/sounds/CREDITS.md`.
 - The music loops in `web/play/sounds/bgm/*.ogg` are the project's own tracks, rendered from its own notes on factory patches of [Surge XT](https://surge-synthesizer.github.io/) (GPL-3.0) through [DawDreamer](https://github.com/DBraun/DawDreamer) (GPL-3.0). Neither tool is in the repository.
 - `web/play/dididudu.js` is a copy of a tool from the author's own CUCAI kit, shipped here under this repository's MIT licence.
-- `server/cross-agent.mjs` and `dsh/cross-agent-dsh.mjs` are a build of the author's own [cross-agent](https://github.com/cucarol/cucai/tree/main/cross-agent) 0.2.1, shipped here under this repository's MIT licence, which is also cross-agent's.
+- `server/cross-agent.mjs` and `dsh/cross-agent-dsh.mjs` are a build of the author's own [cross-agent](https://github.com/cucarol/cucai/tree/main/cross-agent) 0.2.2, shipped here under this repository's MIT licence, which is also cross-agent's.
 - Every 3D model, texture, icon and the avatar are drawn by code in `web/play/`; there are no downloaded models or images. `web/icon.svg` is the project's own.
 
 ## Names and inspirations

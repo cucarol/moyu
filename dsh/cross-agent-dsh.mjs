@@ -1,9 +1,9 @@
-// cross-agent 0.2.1, built from vendor/cross-agent/ by scripts/build-cross-agent.mjs. Do not edit.
+// cross-agent 0.2.2, built from vendor/cross-agent/ by scripts/build-cross-agent.mjs. Do not edit.
 
 // vendor/cross-agent/dsh/index.js
 import { execFile } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -194,7 +194,8 @@ function apply(ctx) {
     server.listen(pipe, () => {
       if (closed) return;
       try {
-        writeFileSync(record, JSON.stringify({ pid: process.pid, pipe, token, startedAt: Date.now() }), { mode: 384 });
+        writeFileSync(`${record}.tmp`, JSON.stringify({ pid: process.pid, pipe, token, startedAt: Date.now() }), { mode: 384 });
+        renameSync(`${record}.tmp`, record);
       } catch (err) {
         warn(`cross-agent: could not write ${record}: ${err?.message ?? err}`);
       }
